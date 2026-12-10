@@ -2,6 +2,9 @@
 
 Ein interaktiver 3D-Modell-Viewer auf Basis des **Waveshare ESP32-S3 1.8" AMOLED** Boards. Gerenderte Bildsequenzen (z. B. aus Blender) werden von einer microSD-Karte geladen, im PSRAM gepuffert und als flüssige Animation mit Touch-Trägheit, automatischer Rotation, Ausrichtungserkennung, Energiemanagement und LVGL-Einstellungsmenü dargestellt.
 
+> **Hinweis:** Die Idee zu diesem Projekt stammt von einem Produkt namens [RepliKey](https://replikey.com), welches in Deutschland aber leider nicht verkauft wird. Der Code für dieses Projekt wurde fast vollständig von Claude (Anthropic) programmiert.
+
+
 ## Funktionen
 
 * **Flüssige Sequenz-Wiedergabe:** Lädt JPEG-Frames von der SD-Karte in den PSRAM und spielt sie als Endlosschleife ab (Ziel: 24 Bilder pro Sekunde). Pro Modell sind bis zu 400 Bilder möglich, z. B. 360 Bilder für eine Drehung mit 1° pro Frame. Das Dekodieren und das Senden an das Display laufen auf getrennten Prozessorkernen.
