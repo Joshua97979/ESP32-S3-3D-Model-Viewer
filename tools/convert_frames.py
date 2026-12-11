@@ -32,7 +32,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 W, H = 368, 448          # Display im Hochformat
-EXPECTED = 72
+EXPECTED = 92
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
 
 
