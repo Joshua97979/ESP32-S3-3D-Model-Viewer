@@ -7,7 +7,7 @@ Ein interaktiver 3D-Modell-Viewer auf Basis des **Waveshare ESP32-S3 1.8" AMOLED
 
 ## Funktionen
 
-* **Flüssige Sequenz-Wiedergabe:** Lädt JPEG-Frames von der SD-Karte in den PSRAM und spielt sie als Endlosschleife ab (Ziel: 24 Bilder pro Sekunde). Pro Modell sind bis zu 400 Bilder möglich, z. B. 360 Bilder für eine Drehung mit 1° pro Frame. Das Dekodieren und das Senden an das Display laufen auf getrennten Prozessorkernen.
+* **Flüssige Sequenz-Wiedergabe:** Lädt JPEG-Frames von der SD-Karte in den PSRAM und spielt sie als Endlosschleife ab (Ziel: 24 Bilder pro Sekunde). Pro Modell sind bis zu 400 Bilder möglich, z. B. 360 Bilder für eine Drehung mit 1° pro Frame. Das Dekodieren und das Senden an das Display laufen auf getrennten Prozessorkernen. Sind die Bilder auf den Bereich mit dem Motiv beschnitten (siehe „Bilder vorbereiten“), dekodiert der Player nur diesen Ausschnitt, das spart Dekodierzeit.
 
 * **Touch-Steuerung mit Trägheit:** Wischen dreht das Modell vor- oder rückwärts und klingt je nach Wischgeschwindigkeit weich aus. Nach 5 Sekunden ohne Eingabe startet automatisch wieder die Vorwärtsrotation (mit sanftem Anlauf).
 
@@ -57,27 +57,38 @@ Ein interaktiver 3D-Modell-Viewer auf Basis des **Waveshare ESP32-S3 1.8" AMOLED
 
 Grundlagen zur Formatierung (FAT32) und zur Ordner-/Dateistruktur (`models/<Modell>/1.jpg` ... ohne führende Nullen) stehen in [`Arduino_IDE_Einstellungen_quick_start_guide.md`]. Zusätzlich gilt für den Betrieb:
 
-
 * Alle Bilder eines Modells müssen zusammen in den PSRAM passen (etwa 7 MB stehen dafür zur Verfügung).
 
-* Beim Start wird der erste unter `models` gefundene Ordner (alphabetisch, ohne Unterscheidung von Groß- und Kleinschreibung) ausgewählt. Einträge mit führendem Punkt werden ignoriert; berücksichtigt werden höchstens 16 Modelle mit Namen unter 32 Zeichen.
+* Alle Bilder eines Modells müssen denselben Ausschnitt haben. Der Sketch liest ihn aus dem Kommentar des ersten Bildes. Der Konverter sorgt dafür, mischt man aber Bilder aus verschiedenen Konvertierungen in einem Ordner, erscheinen sie verschoben.
+
+* Beim Start wird der erste unter `models` gefundene Ordner (alphabetisch, ohne Unterscheidung von Groß- und Kleinschreibung) ausgewählt. Dateien und Ordner, deren Name mit einem Punkt beginnt, werden ignoriert. Es werden höchstens 16 Modelle mit Namen unter 32 Zeichen berücksichtigt.
 
 * Die SD-Karte läuft im 1-Bit-Modus, weil auf dem Board nur eine Datenleitung (D0) verdrahtet ist. Deshalb werden alle Bilder einmal beim Start (und beim Modellwechsel) in den PSRAM geladen.
 
 ## Bilder vorbereiten
 
-Das Skript `convert_frames.py` wandelt die Originalbilder (z. B. PNGs aus Blender im Querformat) in 368 × 448 große JPEGs um und dreht sie dabei ins Hochformat des Displays:
+Das Skript `convert_frames.py` wandelt die Originalbilder (z. B. PNGs aus Blender im Querformat) in 368 × 448 große JPEGs um und dreht sie dabei ins Hochformat des Displays. Außerdem **beschneidet** es die Bilder auf den Bereich, in dem überhaupt etwas zu sehen ist: Es sucht den kleinsten Rahmen, in den das Motiv in allen Bildern passt, und schneidet alle Bilder darauf zu. Die Lage des Rahmens steht als Kommentar in jedem JPEG (`3DV1 x=… y=… w=… h=… W=368 H=448`). Der Sketch liest ihn und setzt das Bild an die richtige Stelle, der Rest des Displays bleibt schwarz. Das spart Dekodierzeit und Speicher. Voraussetzung ist ein **schwarzer Hintergrund**. Ohne den Kommentar zeigt der Sketch ein Bild wie bisher als Vollbild, ältere JPEGs funktionieren also weiter.
 
 ```
 pip install pillow
-python tools/convert_frames.py <Ordner_mit_Originalbildern> <Zielordner> [Qualität] [Drehung]
+python tools/convert_frames.py <Ordner_mit_Originalbildern> <Zielordner> [Qualität] [Drehung] [Optionen]
 ```
 
 * **Qualität:** JPEG-Qualität, Standard 85. Niedrigere Werte sparen Speicher und Dekodierzeit.
 
 * **Drehung:** Grad gegen den Uhrzeigersinn, Standard 90. Steht das Bild auf dem Display verkehrt herum, 270 verwenden. Mit 0 wird nicht gedreht.
 
-Danach den Inhalt des Zielordners in einen Unterordner von `models` auf der SD-Karte kopieren, z. B. nach `models/polo`.
+* **`--nur-analyse`:** Schreibt nichts, zeigt nur den Rahmen und wie viel Fläche dadurch wegfällt. Der Zielordner wird dafür nicht gebraucht, z. B. `python tools/convert_frames.py ./frames --nur-analyse`.
+
+* **`--nicht-beschneiden`:** Speichert alle Bilder als Vollbild (ohne Kommentar).
+
+* **`--schwelle N`:** Ab dieser Helligkeit (0 bis 255, Standard 8) zählt ein Pixel als Motiv. Bei reinem Schwarz als Hintergrund passt der Standard, bei einem dunklen, aber nicht schwarzen Hintergrund eine höhere Schwelle wählen.
+
+* **`--rand N`:** Zusätzlicher Rand um das Motiv in Pixeln (Standard 8), damit weiche Kanten nicht abgeschnitten werden.
+
+Bringt das Beschneiden weniger als 5 % Fläche, speichert das Skript Vollbilder.
+
+Danach den Inhalt des Zielordners in einen Unterordner von `models` auf der SD-Karte kopieren, z. B. nach `models/modell1`.
 
 ## Projektstruktur
 
@@ -92,6 +103,7 @@ esp32-s3-3d-modell-viewer/            Repository (Name frei wählbar)
  │    ├── AnimationPlayer.h
  │    ├── SequenceManager.h
  │    ├── ModelList.h
+ │    ├── JpegComment.h
  │    ├── TouchManager.h
  │    ├── TouchLock.h
  │    ├── ButtonManager.h
@@ -122,6 +134,7 @@ Die Dateien im Einzelnen:
 | `AnimationPlayer.h` | Lädt die JPEGs in den PSRAM, dekodiert sie (Kern 1) und sendet sie an das Display (Kern 0). Außerdem: Wiedergabetempo und Sanftanlauf, Drehen um 180°, Sleep und Helligkeit, Nachladen eines anderen Modells, Symbol-Überlagerung über der Animation. |
 | `SequenceManager.h` | Touch-Steuerung der Wiedergabe: Wischen mit Trägheit, Zustände (Automatik, Ziehen, Ausklingen), automatischer Weiterlauf nach 5 Sekunden. |
 | `ModelList.h` | Sucht die Modellordner unter `/models` (sortiert) und steuert den Modellwechsel (`ModelSwitch`: Auswahl per Tipp, Laden beim Verlassen des Menüs oder vor dem Sleep). |
+| `JpegComment.h` | Liest aus dem Kopf eines JPEGs den Kommentar mit der Lage des Bildausschnitts (von `convert_frames.py` geschrieben). |
 
 **Eingabe**
 
@@ -158,7 +171,7 @@ Die Dateien im Einzelnen:
 
 | Datei | Aufgabe |
 |---|---|
-| `tools/convert_frames.py` | Wandelt Originalbilder in die passenden JPEGs um (siehe „Bilder vorbereiten“). Läuft am PC, nicht auf dem ESP32. |
+| `tools/convert_frames.py` | Wandelt Originalbilder in die passenden JPEGs um, dreht und beschneidet sie (siehe „Bilder vorbereiten“). Läuft am PC, nicht auf dem ESP32. |
 
 ## Bedienung
 

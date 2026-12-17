@@ -5,6 +5,10 @@
 //  Spielt eine Bildfolge (1.jpg, 2.jpg, ... in einem Ordner der SD-Karte, siehe
 //  setFolder) auf dem Display ab und kann sie auch Bild für Bild vor und zurück bewegen.
 //
+//  Bildausschnitt: Sind die JPEGs auf den Bereich mit dem Motiv beschnitten (convert_frames.py), steht
+//  dessen Lage als Kommentar im ersten JPEG. Der Player dekodiert dann nur diesen Ausschnitt an die
+//  richtige Stelle seines Vollbild-Puffers, der Rest bleibt schwarz. Ohne Kommentar gilt Vollbild.
+//
 //  So funktioniert es:
 //    - begin() lädt alle JPEGs einmalig in den PSRAM und startet zwei Tasks:
 //        Decoder-Task (Core 1): dekodiert einen JPEG in einen Vollbild-Puffer.
@@ -37,6 +41,7 @@
 
 #include <Arduino.h>
 #include <Arduino_GFX_Library.h>
+#include "JpegComment.h"
 #include <JPEGDEC.h>          // Bibliothek "JPEGDEC" von Larry Bank (Library Manager)
 #include <SD_MMC.h>
 #include <atomic>
@@ -231,6 +236,9 @@ public:
     _fbuf[2] = (uint16_t *)ps_malloc(_frameBytes);
     if (!_fbuf[2] && _log) _log->println("Hinweis: Kein PSRAM fuer die Drehanimation, das Bild wird sofort gedreht.");
 
+    for (int i = 0; i < 3; i++) _bufRect[i] = { 0, 0, _w, _h };   // Inhalt unbekannt: gilt als ganzes Display
+    _cropX = 0; _cropY = 0; _cropW = _w; _cropH = _h;
+
     // Speicher für das Symbol über dem Bild (optional)
     _ov = (OvData *)ps_malloc(sizeof(OvData));
     _ovBackup = (uint16_t *)ps_malloc((size_t)OV_MAX * OV_MAX * sizeof(uint16_t));
@@ -422,6 +430,12 @@ private:
   volatile bool _flipActive = false;  // Ausrichtung, in der gerade dekodiert und angezeigt wird
   uint32_t      _flipAnimMs = 350;    // Dauer der Drehanimation
 
+  // Bildausschnitt auf dem Display (aus dem JPEG-Kommentar). Ohne Kommentar ist es das ganze Display.
+  struct Rect { int x, y, w, h; };
+  int  _cropX = 0, _cropY = 0, _cropW = 0, _cropH = 0;
+  Rect _bufRect[3] = { {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0} };   // Bereich, in den zuletzt dekodiert wurde (der Rest ist schwarz)
+  int  _decodeOffX = 0, _decodeOffY = 0;    // Versatz des gerade dekodierten Bildes (nur der Decoder-Task)
+
   static const int FOLDER_MAX = 96;   // längster Ordner-Pfad (mit Endnull)
   char          _folder[FOLDER_MAX] = "";   // Ordner der Bilder auf der SD-Karte ("" = Hauptverzeichnis)
   char          _reloadFolder[FOLDER_MAX] = "";     // gewünschter neuer Ordner (nur mit _reloadReq gültig)
@@ -562,21 +576,23 @@ private:
     AnimationPlayer *s = self();
     if (s->_abort) return 0;   // Abbruch angefordert -> Dekodieren beenden
 
-    int w = (p->x + p->iWidth  > s->_w) ? s->_w - p->x : p->iWidth;
-    int h = (p->y + p->iHeight > s->_h) ? s->_h - p->y : p->iHeight;
+    const int ax = p->x + s->_decodeOffX;     // Lage auf dem Display (bei beschnittenen Bildern verschoben)
+    const int ay = p->y + s->_decodeOffY;
+    int w = (ax + p->iWidth  > s->_w) ? s->_w - ax : p->iWidth;
+    int h = (ay + p->iHeight > s->_h) ? s->_h - ay : p->iHeight;
     if (w <= 0 || h <= 0) return 1;
 
     if (s->_decodeFlip) {
       // Um 180 Grad gedreht ablegen: Zeilen und Pixel in umgekehrter Reihenfolge
       for (int row = 0; row < h; row++) {
-        uint16_t *d = s->_decodeTarget + (size_t)(s->_h - 1 - (p->y + row)) * s->_w + (s->_w - 1 - p->x);
+        uint16_t *d = s->_decodeTarget + (size_t)(s->_h - 1 - (ay + row)) * s->_w + (s->_w - 1 - ax);
         const uint16_t *sp = p->pPixels + (size_t)row * p->iWidth;
         for (int c = 0; c < w; c++) d[-c] = sp[c];
       }
       return 1;
     }
 
-    uint16_t *dst = s->_decodeTarget + (size_t)p->y * s->_w + p->x;
+    uint16_t *dst = s->_decodeTarget + (size_t)ay * s->_w + ax;
     uint16_t *src = p->pPixels;
     for (int row = 0; row < h; row++) {
       memcpy(dst, src, w * 2);
@@ -589,6 +605,7 @@ private:
   // Liest alle JPEGs einmalig von der SD-Karte in den PSRAM
   bool loadFrames() {
     _count = 0;
+    _cropX = 0; _cropY = 0; _cropW = _w; _cropH = _h;   // zunächst Vollbild
     _loadTotal = probeFrameCount();                 // erwartete Anzahl, nur für die Fortschrittsanzeige
     size_t total = 0;
     const size_t reserve = 64 * 1024;   // etwas PSRAM für das System übrig lassen
@@ -646,6 +663,16 @@ private:
         }
       }
       return false;
+    }
+
+    // Bildausschnitt aus dem Kommentar des ersten Bildes (fehlt er oder ist er ungültig: Vollbild)
+    {
+      CropInfo ci;
+      if (_count > 0 && jpegCropFromData(_jpgData[0], _jpgSize[0], _w, _h, ci)) {
+        _cropX = ci.x; _cropY = ci.y; _cropW = ci.w; _cropH = ci.h;
+        if (_log) _log->printf("Bildausschnitt: x=%d y=%d %dx%d (%d %% der Flaeche, der Rest bleibt schwarz)\n",
+                               _cropX, _cropY, _cropW, _cropH, (int)(((long)_cropW * _cropH * 100) / ((long)_w * _h)));
+      }
     }
 
     if (_log) _log->printf("%d Frames geladen: %u KB gesamt, Ø %u KB pro Frame, freier PSRAM: %u KB\n",
@@ -756,10 +783,40 @@ private:
 
   static void decoderEntry(void *arg) { ((AnimationPlayer *)arg)->decoderLoop(); }
 
-  bool decodeInto(int frame, uint16_t *dst) {
+  // Löscht einen Bereich des Puffers (schwarz)
+  void clearRect(uint16_t *buf, const Rect &r) {
+    if (r.w <= 0 || r.h <= 0) return;
+    if (r.x == 0 && r.w >= _w) {
+      memset(buf + (size_t)r.y * _w, 0, (size_t)r.h * _w * 2);
+      return;
+    }
+    for (int row = 0; row < r.h; row++) memset(buf + (size_t)(r.y + row) * _w + r.x, 0, (size_t)r.w * 2);
+  }
+
+  // Sorgt dafür, dass im Puffer b außerhalb des Bereichs "want", in den gleich dekodiert wird, nur Schwarz steht.
+  // Nur wenn sich der Bereich ändert (anderes Modell, Drehung um 180 Grad), wird der alte gelöscht.
+  void prepareBuffer(int b, const Rect &want) {
+    Rect &have = _bufRect[b];
+    if (have.x == want.x && have.y == want.y && have.w == want.w && have.h == want.h) return;
+    const bool wantFull = (want.x == 0 && want.y == 0 && want.w >= _w && want.h >= _h);
+    if (!wantFull) clearRect(_fbuf[b], have);       // sonst überschreibt das Dekodieren ohnehin alles
+    have = want;
+  }
+
+  bool decodeInto(int frame, int buf) {
+    uint16_t *dst = _fbuf[buf];
     _decodeTarget = dst;
     bool ok = false;
     if (_jpeg.openRAM(_jpgData[frame], (int)_jpgSize[frame], drawCb)) {
+      const int iw = _jpeg.getWidth(), ih = _jpeg.getHeight();
+      // Hat das Bild die Größe des Ausschnitts, kommt es an dessen Stelle, sonst (zum Beispiel Vollbild) an die Stelle 0/0
+      if (iw == _cropW && ih == _cropH) { _decodeOffX = _cropX; _decodeOffY = _cropY; }
+      else                              { _decodeOffX = 0;      _decodeOffY = 0; }
+      int rw = (_decodeOffX + iw > _w) ? _w - _decodeOffX : iw;
+      int rh = (_decodeOffY + ih > _h) ? _h - _decodeOffY : ih;
+      Rect want = { _decodeOffX, _decodeOffY, rw, rh };
+      if (_decodeFlip) want = { _w - (_decodeOffX + rw), _h - (_decodeOffY + rh), rw, rh };   // gespiegelt
+      prepareBuffer(buf, want);
       _jpeg.setPixelType(RGB565_BIG_ENDIAN);   // CO5300 erwartet Big-Endian -> kein Byte-Tausch nötig
       ok = (_jpeg.decode(0, 0, 0) != 0);
       _jpeg.close();
@@ -776,11 +833,13 @@ private:
       bool ok = true;
       if (job.kind == JOB_DECODE) {
         _decodeFlip = _flipActive;
-        ok = decodeInto(job.frame, _fbuf[job.buf]);
+        ok = decodeInto(job.frame, job.buf);
       } else if (job.kind == JOB_ROTATE) {
         rotateScale(_fbuf[job.src], _fbuf[job.buf], _w, _h, job.angle, job.scale);
+        _bufRect[job.buf] = { 0, 0, _w, _h };   // der ganze Puffer wurde überschrieben
       } else {
         flip180(_fbuf[job.src], _fbuf[job.buf], (size_t)_w * _h);
+        _bufRect[job.buf] = { 0, 0, _w, _h };
       }
 
       Done d = { job.frame, job.buf, ok, micros() - t0 };
