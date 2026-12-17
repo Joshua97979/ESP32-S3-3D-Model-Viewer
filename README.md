@@ -4,10 +4,23 @@ Ein interaktiver 3D-Modell-Viewer auf Basis des **Waveshare ESP32-S3 1.8" AMOLED
 
 > **Hinweis:** Die Idee zu diesem Projekt stammt von einem Produkt namens [RepliKey](https://replikey.com), welches in Deutschland aber leider nicht verkauft wird. Der Code für dieses Projekt wurde fast vollständig von Claude (Anthropic) programmiert.
 
+## Schnellstart
+
+Wie du das Projekt auf deinem eigenen ESP32 zum Laufen bringst (Arduino IDE und Bibliotheken einrichten, Bilder umwandeln, SD-Karte vorbereiten, Sketch hochladen), steht im [Quick-Start-Guide](Arduino_IDE_Einstellungen_quick_start_guide.md).
+
+## Hardware
+
+* **Board:** Waveshare ESP32-S3 1.8" AMOLED (Display CO5300, 368 × 448 Pixel; Touch CST820; Power-Chip AXP2101; Lagesensor QMI8658; 8 MB PSRAM)
+
+* **Speicher:** microSD-Karte
+
+* **Optional:** Akku für den Mobilbetrieb
 
 ## Funktionen
 
-* **Flüssige Sequenz-Wiedergabe:** Lädt JPEG-Frames von der SD-Karte in den PSRAM und spielt sie als Endlosschleife ab (Ziel: 24 Bilder pro Sekunde). Pro Modell sind bis zu 400 Bilder möglich, z. B. 360 Bilder für eine Drehung mit 1° pro Frame. Das Dekodieren und das Senden an das Display laufen auf getrennten Prozessorkernen. Sind die Bilder auf den Bereich mit dem Motiv beschnitten (siehe „Bilder vorbereiten“), dekodiert der Player nur diesen Ausschnitt, das spart Dekodierzeit.
+* **Flüssige Sequenz-Wiedergabe:** Lädt JPEG-Frames von der SD-Karte in den PSRAM und spielt sie als Endlosschleife ab (Ziel: 24 Bilder pro Sekunde). Pro Modell sind bis zu 400 Bilder möglich, z. B. 360 Bilder für eine Drehung mit 1° pro Frame. Das Dekodieren und das Senden an das Display laufen auf getrennten Prozessorkernen.
+
+* **Beschnittene Bilder:** Der Konverter schneidet die Bilder auf den Bereich mit dem Motiv zu und legt die Lage des Ausschnitts als Kommentar (`3DV1 x=… y=… w=… h=… W=368 H=448`) in jedem JPEG ab. Der Player dekodiert dann nur diesen Ausschnitt, der Rest des Displays bleibt schwarz. Das spart Dekodierzeit. Ohne Kommentar zeigt der Player ein Bild als Vollbild, ältere JPEGs funktionieren also weiter.
 
 * **Touch-Steuerung mit Trägheit:** Wischen dreht das Modell vor- oder rückwärts und klingt je nach Wischgeschwindigkeit weich aus. Nach 5 Sekunden ohne Eingabe startet automatisch wieder die Vorwärtsrotation (mit sanftem Anlauf).
 
@@ -35,60 +48,46 @@ Ein interaktiver 3D-Modell-Viewer auf Basis des **Waveshare ESP32-S3 1.8" AMOLED
 
 * **Akku-Verwaltung:** Ladestrom und Ladeziel sind einstellbar (für den kleinen 310-mAh-Akku voreingestellt auf 150 mA und 4,20 V). Der Serielle Monitor zeigt jede Sekunde Ladestand, Spannung und Ladestatus. Eine Entladungsmessung schätzt den Stromverbrauch im Sleep, ohne dass das Laden die Messung stört.
 
-## Voraussetzungen & Umgebung
+## Bedienung
 
-* **Hardware:** Waveshare ESP32-S3 1.8" AMOLED (Display CO5300, 368 × 448 Pixel; Touch CST820; Power-Chip AXP2101; Lagesensor QMI8658; 8 MB PSRAM), microSD-Karte, optional ein Akku für den Mobilbetrieb.
+* **Wischen:** Modell drehen (mit Ausklingen); nach 5 s Inaktivität automatischer Weiterlauf.
 
-* **Arduino IDE, Board-Core & Bibliotheken:** Die Boardverwalter-URL, alle *Werkzeuge*-Einstellungen, benötigten Bibliotheken (inkl. LVGL 8.x und `lv_conf.h`) sind in [`Arduino_IDE_Einstellungen_quick_start_guide.md`] beschrieben.
+* **BOOT kurz:** Einstellungsmenü öffnen / schließen. Wurde im Menü ein anderes Modell ausgewählt, wird es beim Schließen geladen (das Menü bleibt dabei sichtbar und schließt danach von selbst).
 
-## Erste Schritte
+* **Im Menü:** Helligkeit mit dem Regler einstellen. Ein Tipp auf den Modell-Button wählt das nächste Modell aus.
 
-1. Repository herunterladen.
+* **BOOT lang:** Touch-Sperre umschalten (die Buttons bleiben aktiv).
 
-2. In der Arduino IDE die Datei `ESP32S3_3D_Modell_Viewer/ESP32S3_3D_Modell_Viewer.ino` öffnen. Der Sketch-Ordner heißt genauso wie die `.ino`-Datei, so verlangt es die Arduino IDE.
+* **PWR kurz:** Sleep-Modus ein- / ausschalten. Aufgeweckt wird nur mit `PWR`. Ist im Menü ein anderes Modell ausgewählt, wird es vor dem Einschlafen noch geladen.
 
-3. Board-Core, IDE-Parameter und Bibliotheken nach [`Arduino_IDE_Einstellungen_quick_start_guide.md`] einrichten und installieren.
+## Wichtige Einstellungen
 
-4. Die SD-Karte vorbereiten (siehe unten: Bilder umwandeln und in `models/<Name>` kopieren).
+Am Anfang der `.ino`:
 
-5. Den Sketch hochladen und den Seriellen Monitor öffnen, dort erscheinen die Meldungen beim Start.
+| Einstellung | Wirkung |
+|---|---|
+| `MODELS_FOLDER` | Ordner auf der SD-Karte, dessen Unterordner die Modelle sind (`/models`) |
+| `TARGET_FPS` | Ziel-Bildrate der Automatik |
+| `INVERT_DRAG` | Wischrichtung umkehren |
+| `MENU_ROTATION` | Drehung des Menüs (270 oder 90 für Querformat; bei verkehrter Anzeige den anderen Wert nehmen) |
+| `MENU_SHOW_TOUCH_DOT` | roter Punkt unter dem Finger zum Prüfen der Touch-Umrechnung im Menü |
+| `IDLE_DIM_AFTER_MS`, `IDLE_SLEEP_AFTER_MS`, `IDLE_DIM_PERCENT` | Zeiten bis zum Abdunkeln und zum Sleep, Helligkeit beim Abdunkeln |
+| `SLEEP_LIGHT_SLEEP`, `SLEEP_POWER_OFF_AFTER_MIN` | Light Sleep ohne USB, automatisches Ausschalten nach langem Sleep (0 = nie) |
+| `BATTERY_CHARGE_CURRENT_MA`, `BATTERY_CHARGE_TARGET_MV`, `BATTERY_CAPACITY_MAH` | Ladestrom, Ladeziel und Akku-Kapazität |
+| `STATUS_ICON_ENABLED`, `STATUS_ICON_MS`, `STATUS_ICON_SIZE` | Statusanzeige ein/aus, Anzeigedauer, Größe |
+| `PRINT_STATS`, `PRINT_BATTERY`, `BATTERY_LOG_DISCHARGE` | Ausgaben im Seriellen Monitor (für den Dauerbetrieb auf `false` stellen) |
 
-## SD-Karten-Struktur
+## Hinweise
 
-Grundlagen zur Formatierung (FAT32) und zur Ordner-/Dateistruktur (`models/<Modell>/1.jpg` ... ohne führende Nullen) stehen in [`Arduino_IDE_Einstellungen_quick_start_guide.md`]. Zusätzlich gilt für den Betrieb:
+* **Modelle:** Beim Start wird das erste Modell geladen, das heißt der erste Unterordner von `/models` in alphabetischer Reihenfolge (ohne Unterscheidung von Groß- und Kleinschreibung). Dateien und Ordner, deren Name mit einem Punkt beginnt, werden ignoriert. Es werden höchstens 16 Modelle mit Namen unter 32 Zeichen berücksichtigt.
 
-* Alle Bilder eines Modells müssen zusammen in den PSRAM passen (etwa 7 MB stehen dafür zur Verfügung).
+* **SD-Karte:** Sie läuft im 1-Bit-Modus, weil auf dem Board nur eine Datenleitung (D0) verdrahtet ist. Deshalb werden alle Bilder eines Modells einmal beim Start (und beim Modellwechsel) in den PSRAM geladen.
 
-* Alle Bilder eines Modells müssen denselben Ausschnitt haben. Der Sketch liest ihn aus dem Kommentar des ersten Bildes. Der Konverter sorgt dafür, mischt man aber Bilder aus verschiedenen Konvertierungen in einem Ordner, erscheinen sie verschoben.
+* **Modellwechsel:** Das Laden eines Modells mit 360 Bildern dauert einige Sekunden. Ein weißer Ladebalken zeigt den Fortschritt.
 
-* Beim Start wird der erste unter `models` gefundene Ordner (alphabetisch, ohne Unterscheidung von Groß- und Kleinschreibung) ausgewählt. Dateien und Ordner, deren Name mit einem Punkt beginnt, werden ignoriert. Es werden höchstens 16 Modelle mit Namen unter 32 Zeichen berücksichtigt.
+* **Laden:** Am USB-Port eines Computers reicht der Strom oft nicht für Board und Laden gleichzeitig, besonders bei laufender Animation. Besser mit einem Netzteil laden oder das Board dazu in den Sleep schicken.
 
-* Die SD-Karte läuft im 1-Bit-Modus, weil auf dem Board nur eine Datenleitung (D0) verdrahtet ist. Deshalb werden alle Bilder einmal beim Start (und beim Modellwechsel) in den PSRAM geladen.
-
-## Bilder vorbereiten
-
-Das Skript `convert_frames.py` wandelt die Originalbilder (z. B. PNGs aus Blender im Querformat) in 368 × 448 große JPEGs um und dreht sie dabei ins Hochformat des Displays. Außerdem **beschneidet** es die Bilder auf den Bereich, in dem überhaupt etwas zu sehen ist: Es sucht den kleinsten Rahmen, in den das Motiv in allen Bildern passt, und schneidet alle Bilder darauf zu. Die Lage des Rahmens steht als Kommentar in jedem JPEG (`3DV1 x=… y=… w=… h=… W=368 H=448`). Der Sketch liest ihn und setzt das Bild an die richtige Stelle, der Rest des Displays bleibt schwarz. Das spart Dekodierzeit und Speicher. Voraussetzung ist ein **schwarzer Hintergrund**. Ohne den Kommentar zeigt der Sketch ein Bild wie bisher als Vollbild, ältere JPEGs funktionieren also weiter.
-
-```
-pip install pillow
-python tools/convert_frames.py <Ordner_mit_Originalbildern> <Zielordner> [Qualität] [Drehung] [Optionen]
-```
-
-* **Qualität:** JPEG-Qualität, Standard 85. Niedrigere Werte sparen Speicher und Dekodierzeit.
-
-* **Drehung:** Grad gegen den Uhrzeigersinn, Standard 90. Steht das Bild auf dem Display verkehrt herum, 270 verwenden. Mit 0 wird nicht gedreht.
-
-* **`--nur-analyse`:** Schreibt nichts, zeigt nur den Rahmen und wie viel Fläche dadurch wegfällt. Der Zielordner wird dafür nicht gebraucht, z. B. `python tools/convert_frames.py ./frames --nur-analyse`.
-
-* **`--nicht-beschneiden`:** Speichert alle Bilder als Vollbild (ohne Kommentar).
-
-* **`--schwelle N`:** Ab dieser Helligkeit (0 bis 255, Standard 8) zählt ein Pixel als Motiv. Bei reinem Schwarz als Hintergrund passt der Standard, bei einem dunklen, aber nicht schwarzen Hintergrund eine höhere Schwelle wählen.
-
-* **`--rand N`:** Zusätzlicher Rand um das Motiv in Pixeln (Standard 8), damit weiche Kanten nicht abgeschnitten werden.
-
-Bringt das Beschneiden weniger als 5 % Fläche, speichert das Skript Vollbilder.
-
-Danach den Inhalt des Zielordners in einen Unterordner von `models` auf der SD-Karte kopieren, z. B. nach `models/modell1`.
+* **Light Sleep:** Wird nur ohne angestecktes USB-Kabel verwendet, weil er die USB-Verbindung trennt. Mit Kabel bleibt die serielle Verbindung (und damit der Serielle Monitor) auch im Sleep bestehen.
 
 ## Projektstruktur
 
@@ -171,41 +170,4 @@ Die Dateien im Einzelnen:
 
 | Datei | Aufgabe |
 |---|---|
-| `tools/convert_frames.py` | Wandelt Originalbilder in die passenden JPEGs um, dreht und beschneidet sie (siehe „Bilder vorbereiten“). Läuft am PC, nicht auf dem ESP32. |
-
-## Bedienung
-
-* **Wischen:** Modell drehen (mit Ausklingen); nach 5 s Inaktivität automatischer Weiterlauf.
-
-* **BOOT kurz:** Einstellungsmenü öffnen / schließen. Wurde im Menü ein anderes Modell ausgewählt, wird es beim Schließen geladen (das Menü bleibt dabei sichtbar und schließt danach von selbst).
-
-* **Im Menü:** Helligkeit mit dem Regler einstellen. Ein Tipp auf den Modell-Button wählt das nächste Modell aus.
-
-* **BOOT lang:** Touch-Sperre umschalten (die Buttons bleiben aktiv).
-
-* **PWR kurz:** Sleep-Modus ein- / ausschalten. Aufgeweckt wird nur mit `PWR`. Ist im Menü ein anderes Modell ausgewählt, wird es vor dem Einschlafen noch geladen.
-
-## Wichtige Einstellungen
-
-Am Anfang der `.ino`:
-
-| Einstellung | Wirkung |
-|---|---|
-| `MODELS_FOLDER` | Ordner auf der SD-Karte, dessen Unterordner die Modelle sind (`/models`) |
-| `TARGET_FPS` | Ziel-Bildrate der Automatik |
-| `INVERT_DRAG` | Wischrichtung umkehren |
-| `MENU_ROTATION` | Drehung des Menüs (270 oder 90 für Querformat; bei verkehrter Anzeige den anderen Wert nehmen) |
-| `MENU_SHOW_TOUCH_DOT` | roter Punkt unter dem Finger zum Prüfen der Touch-Umrechnung im Menü |
-| `IDLE_DIM_AFTER_MS`, `IDLE_SLEEP_AFTER_MS`, `IDLE_DIM_PERCENT` | Zeiten bis zum Abdunkeln und zum Sleep, Helligkeit beim Abdunkeln |
-| `SLEEP_LIGHT_SLEEP`, `SLEEP_POWER_OFF_AFTER_MIN` | Light Sleep ohne USB, automatisches Ausschalten nach langem Sleep (0 = nie) |
-| `BATTERY_CHARGE_CURRENT_MA`, `BATTERY_CHARGE_TARGET_MV`, `BATTERY_CAPACITY_MAH` | Ladestrom, Ladeziel und Akku-Kapazität |
-| `STATUS_ICON_ENABLED`, `STATUS_ICON_MS`, `STATUS_ICON_SIZE` | Statusanzeige ein/aus, Anzeigedauer, Größe |
-| `PRINT_STATS`, `PRINT_BATTERY`, `BATTERY_LOG_DISCHARGE` | Ausgaben im Seriellen Monitor (für den Dauerbetrieb auf `false` stellen) |
-
-## Hinweise
-
-* **Laden:** Am USB-Port eines Computers reicht der Strom oft nicht für Board und Laden gleichzeitig, besonders bei laufender Animation. Besser mit einem Netzteil laden oder das Board dazu in den Sleep schicken.
-
-* **Light Sleep:** Wird nur ohne angestecktes USB-Kabel verwendet, weil er die USB-Verbindung trennt. Mit Kabel bleibt die serielle Verbindung (und damit der Serielle Monitor) auch im Sleep bestehen.
-
-* **Modellwechsel:** Das Laden eines Modells mit 360 Bildern dauert einige Sekunden. Ein weißer Ladebalken zeigt den Fortschritt.
+| `tools/convert_frames.py` | Wandelt Originalbilder in die passenden JPEGs um, dreht und beschneidet sie (Anleitung im Quick-Start-Guide). Läuft am PC, nicht auf dem ESP32. |

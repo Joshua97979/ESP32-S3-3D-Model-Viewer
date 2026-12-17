@@ -1,86 +1,99 @@
-# Arduino IDE Einstellungen: 3D-Modell-Viewer (Waveshare ESP32-S3 1.8" AMOLED)
+# Quick-Start-Guide: 3D-Modell-Viewer auf dem eigenen ESP32 einrichten
 
-Diese Datei beschreibt, wie die Arduino IDE eingerichtet sein muss, damit der Sketch `ESP32S3_3D_Modell_Viewer` kompiliert und auf dem Board läuft.
+Diese Anleitung bringt das Projekt (Beschreibung und Bedienung stehen in der [README](README.md)) in wenigen Schritten auf einem Waveshare ESP32-S3 1.8" AMOLED zum Laufen.
 
-## 1. Hardware & SD-Karte
-* **Board:** Waveshare ESP32-S3 1.8inch AMOLED Touch Display Development Board, 32-bit LX7 Dual-core Processor, 368×448 Pixels, Accelerometer And Gyroscope Sensor, ESP32 With Display (8 MB PSRAM, 16 MB Flash).
-* **SD-Karte:** microSD-Karte, formatiert als **FAT32**.
-* **Inhalt der Karte:** Im Ordner `models` liegt je Modell ein Unterordner (Name frei wählbar) mit den umgewandelten JPEG-Bildern `1.jpg`, `2.jpg`, ... **ohne führende Nullen** und lückenlos nummeriert. In den Modell-Unterordnern liegen nur die Bilder (ab `1.jpg`, höchstens 400 Bilder), keine anderen Dateien:
-  ```
-  models/
-   ├── modell1/
-   │    ├── 1.jpg
-   │    ├── 2.jpg
-   │    └── ... (bis zu 400 Bilder)
-   └── weiteres_modell/
-        └── ...
-  ```
+## Das brauchst du
 
-Die Bilder müssen mit `tools/convert_frames.py` erzeugt werden (368 × 448 Pixel, gedreht). PNGs oder andere Formate kann der Sketch nicht lesen.
+* **Board:** Waveshare ESP32-S3 1.8inch AMOLED Touch Display Development Board (8 MB PSRAM, 16 MB Flash)
+* **microSD-Karte**, formatiert als **FAT32**
+* **PC** mit Arduino IDE und Python 3 (Python nur für die Bildumwandlung)
+* **Gerenderte Einzelbilder** des 3D-Modells (z. B. PNGs aus Blender) mit **schwarzem Hintergrund**
 
+## 1. Arduino IDE einrichten
 
+### Board-Core
 
-
-## 2. Board-Verwaltung (Core)
 * **Zusätzliche Boardverwalter-URL** (unter *Datei > Einstellungen* eintragen):
   `https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json`
-* **Paket:** `esp32` von **Espressif Systems** (über den Boardverwalter der Arduino IDE installieren). Getestet mit Version **3.3.12**
+* **Paket:** `esp32` von **Espressif Systems** (über den Boardverwalter installieren). Getestet mit Version **3.3.12**.
 
+### Einstellungen unter *Werkzeuge*
 
-
-
-## 3. IDE-Einstellungen unter *Werkzeuge*
-Damit der Sketch fehlerfrei kompiliert und läuft, müssen folgende Parameter eingestellt werden:
 * **Platine (Board):** ESP32S3 Dev Module
 * **Flash Size:** 16MB (128Mb)
 * **Flash Mode:** QIO 80MHz
-* **PSRAM:** OPI PSRAM
+* **PSRAM:** OPI PSRAM (Pflicht, die Bilder liegen im PSRAM)
 * **Partition Scheme:** 16M Flash (3MB APP/9.9MB FATFS)
-* **USB CDC On Boot:** Enabled (wichtig für die serielle USB-Konsole beim Start)
+* **USB CDC On Boot:** Enabled (für den Seriellen Monitor)
 
+Auf dem Standardwert lassen: **CPU Frequency** 240MHz, **USB Mode** Hardware CDC and JTAG, **Arduino Runs On / Events Run On** Core 1.
+Optional: **Upload Speed** 921600, **Core Debug Level** None, **JTAG Adapter** Disabled.
 
-Diese Einstellungen sollten auf ihrem Standardwert bleiben:
-* **CPU Frequency:** 240MHz (im Sleep schaltet der Sketch selbst auf 80 MHz zurück und danach wieder hoch)
-* **USB Mode:** Hardware CDC and JTAG
-* **Arduino Runs On / Events Run On:** Core 1
+### Bibliotheken
 
-Optional können noch die folgenden Parameter eingestellt werden:
-* **Upload Speed:** 921600
-* **Core Debug Level:** None
-* **JTAG Adapter:** Disabled
+Bezug über den Library Manager (*Sketch > Bibliothek einbinden > Bibliotheken verwalten*) oder aus den Waveshare-Beispielen für das Board:
 
+* **GFX Library for Arduino** – Display (CO5300, QSPI). Version aus den Waveshare-Beispielen (laut Dokumentation 1.4.9).
+* **lvgl** – Einstellungsmenü. Version **8.x** (Waveshare-Beispiele: 8.4.0), **LVGL 9 funktioniert nicht**.
+* **JPEGDEC** (Larry Bank) – Dekodieren der JPEGs. Getestet mit 1.8.5.
+* **XPowersLib** (lewisxhe) – Power-Chip AXP2101 (Akku, `PWR`-Button, Versorgung der SD-Karte).
+* **Adafruit XCA9554** – I/O-Expander des Boards.
+* **Arduino_DriveBus_Library** – Treiber aus den Waveshare-Beispielen.
 
-
-
-## 4. Bibliotheken
-Bezug über den Library Manager der Arduino IDE (*Sketch > Bibliothek einbinden > Bibliotheken verwalten*) oder aus den Waveshare-Beispielen für dieses Board:
-* **GFX Library for Arduino**
-* **Wofür:** Ansteuerung des AMOLED-Displays (CO5300, QSPI)
-* **Hinweis:** Version aus den Waveshare-Beispielen (laut Dokumentation 1.4.9)
-
-* **lvgl**
-* **Wofür:** Einstellungsmenü
-* **Hinweis:** Version **8.x** (Waveshare-Beispiele: 8.4.0). **LVGL 9 funktioniert nicht**, der Compiler bricht mit einem Hinweis ab.
-
-* **JPEGDEC** (Larry Bank)
-* **Wofür:** Dekodieren der JPEG-Bilder
-* **Hinweis:** getestet mit 1.8.5
-
-* **XPowersLib** (lewisxhe)
-* **Wofür:** Power-Chip AXP2101 (Akku, `PWR`-Button, Versorgung der SD-Karte)
- 
-* **Adafruit XCA9554**
-* **Wofür:** I/O-Expander des Boards
-* **Hinweis:** aus den Waveshare-Beispielen bzw. Library Manager
-
-* **Arduino_DriveBus_Library**
-* **Wofür:** Treiber aus den Waveshare-Beispielen
-* **Hinweis:** wird in der `.ino` eingebunden
-
-Bereits im ESP32 Core enthalten und nicht extra zu installieren: `Wire`, `SD_MMC`.
-
-
-
+`Wire` und `SD_MMC` sind schon im ESP32 Core enthalten.
 
 ### LVGL-Konfiguration (`lv_conf.h`)
-LVGL braucht eine Konfigurationsdatei `lv_conf.h`. Am einfachsten verwendet man die aus den Waveshare-Beispielen. Sie liegt bei den Arduino-Bibliotheken neben dem Ordner `lvgl` (also direkt im Ordner `libraries`).
+
+LVGL braucht eine `lv_conf.h`. Am einfachsten nimmst du die aus den Waveshare-Beispielen. Sie liegt direkt im Ordner `libraries`, neben dem Ordner `lvgl`. Darin müssen stehen:
+
+* `#if 1` am Anfang (die Datei ist aktiviert) und `LV_COLOR_DEPTH 16`.
+* Empfohlen: `LV_FONT_MONTSERRAT_18`, `_20` und `_28` aktiviert, sonst nimmt das Menü die Standardschrift.
+
+## 2. Bilder umwandeln
+
+Das Skript `tools/convert_frames.py` (im Repository) wandelt die Originalbilder in passende JPEGs um: Es dreht sie ins Hochformat des Displays (368 × 448 Pixel) und schneidet sie auf den Bereich zu, in dem das Motiv zu sehen ist. Das spart Dekodierzeit. Die Lage des Ausschnitts steht als Kommentar im JPEG.
+
+```
+pip install pillow
+python tools/convert_frames.py <Ordner_mit_Originalbildern> <Zielordner> [Qualität] [Drehung] [Optionen]
+```
+
+* **Qualität:** JPEG-Qualität, Standard 85. Niedrigere Werte (z. B. 60) sparen Speicher und Dekodierzeit.
+* **Drehung:** Grad gegen den Uhrzeigersinn, Standard 90. Steht das Bild auf dem Display verkehrt herum, 270 verwenden.
+* **`--nur-analyse`:** Schreibt nichts, zeigt nur den Ausschnitt und wie viel Fläche dadurch wegfällt. Der Zielordner wird dafür nicht gebraucht.
+* **`--nicht-beschneiden`:** Alle Bilder als Vollbild speichern.
+* **`--schwelle N`:** Ab dieser Helligkeit (0 bis 255, Standard 8) zählt ein Pixel als Motiv. Bei reinem Schwarz als Hintergrund passt der Standard.
+* **`--rand N`:** Zusätzlicher Rand um das Motiv in Pixeln (Standard 8).
+
+Tipps:
+
+* Zuerst mit `--nur-analyse` prüfen. Füllt das Motiv fast das ganze Bild (über 95 %), wird nicht beschnitten.
+* Das Skript meldet am Ende „Außerhalb des Rahmens gab es Pixel bis zur Helligkeit …“. Ist die Zahl hoch, wurde Sichtbares abgeschnitten: Schwelle senken oder `--rand` erhöhen.
+* Alle Bilder eines Modells in einem Durchgang umwandeln und nicht mit Bildern anderer Durchgänge mischen.
+* Am besten gleich mit 448 × 368 (Querformat) rendern.
+* Die Gesamtgröße sollte unter ca. 6 MB bleiben (das Skript zeigt sie an), denn alle Bilder eines Modells müssen in den PSRAM passen.
+
+## 3. SD-Karte vorbereiten
+
+Kopiere die umgewandelten JPEGs in einen Unterordner von `models`:
+
+```
+models/
+ ├── modell1/
+ │    ├── 1.jpg
+ │    ├── 2.jpg
+ │    └── ... (bis zu 400 Bilder)
+ └── weiteres_modell/
+      └── ...
+```
+
+* Der Ordner `models` muss existieren, je Modell gibt es einen Unterordner (Name frei wählbar). Darin liegen nur die Bilder, keine anderen Dateien.
+* Die Dateien heißen `1.jpg`, `2.jpg`, ... **ohne führende Nullen** und sind lückenlos ab 1 nummeriert (höchstens 400).
+* PNGs oder andere Formate kann der Sketch nicht lesen.
+
+## 4. Hochladen und prüfen
+
+1. In der Arduino IDE `ESP32S3_3D_Modell_Viewer/ESP32S3_3D_Modell_Viewer.ino` öffnen. Der Sketch-Ordner muss genauso heißen wie die `.ino`.
+2. Die Einstellungen aus Abschnitt 1 prüfen, das Board per USB anschließen, Port wählen, hochladen.
+3. Die SD-Karte einstecken und den Seriellen Monitor öffnen (Baudrate egal). Beim Start erscheinen Zeilen wie „… Modell(e) in /models: …“, „Lade Frames aus /models/… in den PSRAM …“ und die Anzahl der geladenen Bilder. Bei Problemen nennen Fehler- und Hinweiszeilen die Ursache (zum Beispiel ein fehlender Ordner oder PNGs statt JPEGs).
+4. Danach startet die Animation. Die Bedienung steht in der [README](README.md).
