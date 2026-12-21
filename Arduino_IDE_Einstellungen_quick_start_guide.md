@@ -7,6 +7,7 @@ Diese Anleitung bringt das Projekt (Beschreibung und Bedienung stehen in der [RE
 * **Board:** Waveshare ESP32-S3 1.8inch AMOLED Touch Display Development Board (8 MB PSRAM, 16 MB Flash)
 * **microSD-Karte**, formatiert als **FAT32**
 * **PC** mit Arduino IDE und Python 3 (Python nur für die Bildumwandlung)
+* **Dieses Repository** (heruntergeladen oder geklont). Es enthält auch alle benötigten Bibliotheken.
 * **Gerenderte Einzelbilder** des 3D-Modells (z. B. PNGs aus Blender) mit **schwarzem Hintergrund**
 
 ## 1. Arduino IDE einrichten
@@ -31,23 +32,23 @@ Optional: **Upload Speed** 921600, **Core Debug Level** None, **JTAG Adapter** D
 
 ### Bibliotheken
 
-Bezug über den Library Manager (*Sketch > Bibliothek einbinden > Bibliotheken verwalten*) oder aus den Waveshare-Beispielen für das Board:
+Alle benötigten Bibliotheken liegen in diesem Repository im Ordner `libraries`, zusammen mit der Konfigurationsdatei `lv_conf.h`. Kopiere **alle Ordner und die Datei `lv_conf.h`** aus `libraries` in den Bibliotheken-Ordner der Arduino IDE und starte die IDE danach neu:
 
-* **GFX Library for Arduino** – Display (CO5300, QSPI). Version aus den Waveshare-Beispielen (laut Dokumentation 1.4.9).
-* **lvgl** – Einstellungsmenü. Version **8.x** (Waveshare-Beispiele: 8.4.0), **LVGL 9 funktioniert nicht**.
-* **JPEGDEC** (Larry Bank) – Dekodieren der JPEGs. Getestet mit 1.8.5.
-* **XPowersLib** (lewisxhe) – Power-Chip AXP2101 (Akku, `PWR`-Button, Versorgung der SD-Karte).
-* **Adafruit XCA9554** – I/O-Expander des Boards.
-* **Arduino_DriveBus_Library** – Treiber aus den Waveshare-Beispielen.
+* Standardort: `Documents/Arduino/libraries` (Windows: `C:\Users\<Name>\Documents\Arduino\libraries`). Den Sketchbook-Ort zeigt die IDE unter *Datei > Einstellungen*.
+* Die Datei `lv_conf.h` muss direkt im Ordner `libraries` liegen, neben den Bibliotheks-Ordnern (nicht in einem Unterordner).
 
-`Wire` und `SD_MMC` sind schon im ESP32 Core enthalten.
+Das sind die mitgelieferten Bibliotheken:
 
-### LVGL-Konfiguration (`lv_conf.h`)
+* **GFX_Library_for_Arduino** – Ansteuerung des AMOLED-Displays (CO5300, QSPI).
+* **Lvgl** – Einstellungsmenü. Es muss Version **8.x** sein, **LVGL 9 funktioniert nicht**.
+* **JPEGDEC** – Dekodieren der JPEG-Bilder.
+* **bb_spi_lcd** – Zusatzbibliothek zu JPEGDEC (vom selben Autor).
+* **XPowersLib** – Power-Chip AXP2101 (Akku, `PWR`-Button, Versorgung der SD-Karte).
+* **Adafruit_XCA9554** – I/O-Expander des Boards.
+* **Adafruit_BusIO** – Hilfsbibliothek für I²C, wird von Adafruit_XCA9554 gebraucht.
+* **Arduino_DriveBus** – Treiber aus den Waveshare-Beispielen.
 
-LVGL braucht eine `lv_conf.h`. Am einfachsten nimmst du die aus den Waveshare-Beispielen. Sie liegt direkt im Ordner `libraries`, neben dem Ordner `lvgl`. Darin müssen stehen:
-
-* `#if 1` am Anfang (die Datei ist aktiviert) und `LV_COLOR_DEPTH 16`.
-* Empfohlen: `LV_FONT_MONTSERRAT_18`, `_20` und `_28` aktiviert, sonst nimmt das Menü die Standardschrift.
+`Wire` und `SD_MMC` sind schon im ESP32 Core enthalten. Die mitgelieferten Versionen sind die getesteten. Hast du eine dieser Bibliotheken oder eine eigene `lv_conf.h` schon installiert, sichere sie vorher oder entferne sie, damit nichts doppelt vorhanden ist.
 
 ## 2. Bilder umwandeln
 

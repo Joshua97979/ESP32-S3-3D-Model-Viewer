@@ -6,7 +6,7 @@ Ein interaktiver 3D-Modell-Viewer auf Basis des **Waveshare ESP32-S3 1.8" AMOLED
 
 ## Schnellstart
 
-Wie du das Projekt auf deinem eigenen ESP32 zum Laufen bringst (Arduino IDE und Bibliotheken einrichten, Bilder umwandeln, SD-Karte vorbereiten, Sketch hochladen), steht im [Quick-Start-Guide](Arduino_IDE_Einstellungen_quick_start_guide.md).
+Wie du das Projekt auf deinem eigenen ESP32 zum Laufen bringst (Arduino IDE einrichten, die mitgelieferten Bibliotheken kopieren, Bilder umwandeln, SD-Karte vorbereiten, Sketch hochladen), steht im [Quick-Start-Guide](Arduino_IDE_Einstellungen_quick_start_guide.md).
 
 ## Hardware
 
@@ -91,7 +91,7 @@ Am Anfang der `.ino`:
 
 ## Projektstruktur
 
-Das Repository enthält den Sketch-Ordner (er muss genauso heißen wie die `.ino`-Datei) und daneben die README, den Quick-Start-Guide und den Konverter:
+Das Repository enthält den Sketch-Ordner (er muss genauso heißen wie die `.ino`-Datei) und daneben die benötigten Bibliotheken, die README, den Quick-Start-Guide und den Konverter:
 
 ```
 esp32-s3-3d-modell-viewer/            Repository (Name frei wählbar)
@@ -114,6 +114,16 @@ esp32-s3-3d-modell-viewer/            Repository (Name frei wählbar)
  │    ├── StatusIcon.h
  │    ├── SDManager.h
  │    └── pin_config.h
+ ├── libraries/                       benötigte Bibliotheken
+ │    ├── GFX_Library_for_Arduino/
+ │    ├── Lvgl/
+ │    ├── JPEGDEC/
+ │    ├── XPowersLib/
+ │    ├── bb_spi_lcd/
+ │    ├── Adafruit_XCA9554/
+ │    ├── Adafruit_BusIO/
+ │    ├── Arduino_DriveBus/
+ │    └── lv_conf.h
  └── tools/
       └── convert_frames.py
 ```
@@ -165,6 +175,22 @@ Die Dateien im Einzelnen:
 |---|---|
 | `pin_config.h` | Pin-Belegungen für Display, Touch, SD und Buttons. |
 | `SDManager.h` | Schaltet die Versorgung der SD-Karte ein (AXP2101-Spannungen, I/O-Expander) und bindet die SD-Karte ein (`SD_MMC`, 1-Bit). |
+
+**Bibliotheken (`libraries/`)**
+
+Sie werden in den Bibliotheken-Ordner der Arduino IDE kopiert (siehe Quick-Start-Guide).
+
+| Ordner / Datei | Aufgabe |
+|---|---|
+| `GFX_Library_for_Arduino` | Ansteuerung des AMOLED-Displays (CO5300, QSPI) |
+| `Lvgl` | Oberfläche des Einstellungsmenüs (Version 8.x) |
+| `lv_conf.h` | Konfiguration von LVGL |
+| `JPEGDEC` | Dekodieren der JPEG-Bilder |
+| `bb_spi_lcd` | Zusatzbibliothek zu JPEGDEC (vom selben Autor) |
+| `XPowersLib` | Power-Chip AXP2101: Akku, `PWR`-Button, Versorgung der SD-Karte |
+| `Adafruit_XCA9554` | I/O-Expander des Boards |
+| `Adafruit_BusIO` | Hilfsbibliothek für I²C, wird von `Adafruit_XCA9554` gebraucht |
+| `Arduino_DriveBus` | Treiber aus den Waveshare-Beispielen |
 
 **Werkzeuge**
 
